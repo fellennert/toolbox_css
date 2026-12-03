@@ -5,20 +5,19 @@ engine: knitr
 freeze: auto
 ---
 
-## Lecture (Thursday): Supervised Machine Learning
+## Lecture (Thursday): Supervised Machine Learning II
 
 This week answers the following questions:
 
-- What are word embeddings?
-- How do they lend themselves to sociological inquiry?
+- We learn about different ML techniques! 
 
 ### Slides 
 
-Slides can be found [here](slides/20251127-tad-III.pdf).
+Slides can be found [here](slides/session_07_text_as_data_II.pdf).
 
 Alternatively, read them here (probably not the best if you're visiting this page on a mobile device):
 
-<iframe src="./slides/20251127-tad-III.pdf" 
+<iframe src="./slides/session_07_text_as_data_II.pdf" 
         width="100%" 
         height="800px" 
         style="border: 1px solid #ddd;">
