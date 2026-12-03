@@ -46,7 +46,7 @@ The first example for today's session is the IMDb data set. First, we load a who
 #  ))
 #  pak::pak("r-lib/cli@v3.6.6")
 
-needs::needs(discrim, glmnet, textrecipes, tidymodels, tidytext, tidyverse, workflows, naivebayes, themis)
+needs::needs(needs, discrim, glmnet, textrecipes, tidymodels, tidytext, tidyverse, workflows, naivebayes, themis)
 
 imdb_data <- read_csv("https://www.dropbox.com/s/0cfr4rkthtfryyp/imdb_reviews.csv?dl=1")
 glimpse(imdb_data)
