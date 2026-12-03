@@ -38,7 +38,15 @@ The first example for today's session is the IMDb data set. First, we load a who
 #| message: false
 #| warning: false
 
-needs(discrim, glmnet, textrecipes, tidymodels, tidytext, tidyverse, workflows, naivebayes, themis)
+# currently textrecipes is not on CRAN, hence you need to install it from GitHub. Uncomment the following line to do so.
+#  pak::pak(c(
+#     "tidymodels",
+#    "tidymodels/recipes",
+#    "tidymodels/textrecipes"
+#  ))
+#  pak::pak("r-lib/cli@v3.6.6")
+
+needs::needs(discrim, glmnet, textrecipes, tidymodels, tidytext, tidyverse, workflows, naivebayes, themis)
 
 imdb_data <- read_csv("https://www.dropbox.com/s/0cfr4rkthtfryyp/imdb_reviews.csv?dl=1")
 glimpse(imdb_data)
@@ -118,7 +126,7 @@ More steps exist. These always follow the same structure: their first two argume
 Now that the data is ready, the model can be specified. The `parsnip` package is used for this. It contains a model specification, the type, and the engine. For Naïve Bayes, this would look like the following (note that you will need to install the relevant packages -- here: `naivebayes` -- before using them):
 
 ```{r}
-nb_spec <- naive_Bayes() |> # the initial function, coming from the parsnip package
+nb_spec <- naive_Bayes(Laplace = 1) |> # the initial function, coming from the parsnip package, With Laplace = 1, we add a smoothing factor to avoid zero probabilities
   set_mode("classification") |> # classification for discrete values, regression for continuous ones
   set_engine("naivebayes") # needs to be installed
 ```
@@ -152,11 +160,13 @@ ridge_spec <- logistic_reg(penalty = 0.01, mixture = 0) |>
 -   SVM (here, `step_normalize(all_predictors())` needs to be the last step in the recipe)
 
 ```{r}
-needs(LiblineaR)
-
-svm_spec <- svm_linear() |>
-  set_mode("classification") |> # can also be "regression"
-  set_engine("LiblineaR")
+svm_spec <- svm_poly(
+    cost = 1,
+    degree = 3,
+    scale_factor = 1
+  ) |>
+  set_engine("kernlab") |>
+  set_mode("classification")
 ```
 
 -   Random Forest (with 100 decision trees):
@@ -170,7 +180,9 @@ rf_spec <- rand_forest(trees = 100) |>
 -   xgBoost (with 20 decision trees):
 
 ```{r}
-needs(xgboost)
+# pak::pak("xgboost")
+library(xgboost)
+
 xg_spec <- boost_tree(trees = 50) |> 
   set_engine("xgboost") |>
   set_mode("classification") # can also be regression
@@ -216,8 +228,6 @@ imdb_folds <- vfold_cv(imdb_train)
 `fit_resamples()` trains models on the respective samples. (Note that for this to work, no model must have been fit to this workflow before. Hence, you either need to define a new workflow first or restart the session and skip the fit-line from before.)
 
 ```{r}
-#| eval: false
-
 imdb_nb_resampled <- fit_resamples(
   imdb_nb_wf,
   imdb_folds,
@@ -231,8 +241,7 @@ imdb_nb_resampled <- fit_resamples(
 ```{r}
 #| eval: true
 #| include: false
-
-imdb_nb_resampled <- read_rds("https://www.dropbox.com/s/ijmom7xvw46yvaa/imdb_nb_resampled.rds?dl=1")
+# imdb_nb_resampled <- read_rds("https://www.dropbox.com/s/ijmom7xvw46yvaa/imdb_nb_resampled.rds?dl=1")
 ```
 
 `collect_metrics()` can be used to evaluate the results.
@@ -243,16 +252,17 @@ imdb_nb_resampled <- read_rds("https://www.dropbox.com/s/ijmom7xvw46yvaa/imdb_nb
 
 In all cases, values close to 1 are better.
 
-`collect_predictions()` will give you the predicted values.
-
 ```{r}
 nb_rs_metrics <- collect_metrics(imdb_nb_resampled)
-nb_rs_predictions <- collect_predictions(imdb_nb_resampled)
+
+nb_rs_metrics
 ```
 
-The predictions can also be used to create the confusion matrix by hand.
+`collect_predictions()` will give you the predicted values. The predictions can also be used to create the confusion matrix by hand.
 
 ```{r}
+nb_rs_predictions <- collect_predictions(imdb_nb_resampled)
+
 confusion_mat <- nb_rs_predictions |> 
   group_by(id) |> 
   mutate(confusion_class = case_when(.pred_class == "positive" & sentiment == "positive" ~ "TP",
@@ -262,6 +272,8 @@ confusion_mat <- nb_rs_predictions |>
   count(confusion_class) |> 
   ungroup() |> 
   pivot_wider(names_from = confusion_class, values_from = n)
+
+confusion_mat
 ```
 
 Now you can go back and adapt the pre-processing recipe, fit a new model, or try a different classifier, and evaluate it against the same set of folds. Once you are satisfied, you can proceed to check the workflow on the held-out test data.
@@ -293,7 +305,7 @@ The `dials` [@kuhn_dials_2022] package provides the handy `grid_regular()` funct
 lambda_grid <- grid_regular(
   penalty(range = c(-4, 0)), # gets log10 transformed into log_10(-4) = 0.0001, log_10(-2) = 0.01, log_10(0) = 1
   max_tokens(range = c(1e3, 2e3)),
-  levels = c(penalty = 3, max_tokens = 2)
+  levels = c(penalty = 5, max_tokens = 2)
 )
 ```
 
@@ -308,8 +320,6 @@ lasso_tune_wf <- workflow() |>
 For the resampling, we can use `tune_grid()` which will use the workflow, a set of folds (we use the ones we created earlier), and a grid containing the different parameters.
 
 ```{r}
-#| eval: false
-
 set.seed(123)
 
 tune_lasso_rs <- tune_grid(
@@ -322,8 +332,7 @@ tune_lasso_rs <- tune_grid(
 
 ```{r}
 #| include: false
-
-tune_lasso_rs <- read_rds("https://www.dropbox.com/scl/fi/q5xn17yl9x4gblnjpqb15/tuned_lasso.rds?rlkey=rbebd56a30fpvxzwnhpjzkak3&dl=1")
+# tune_lasso_rs <- read_rds("https://www.dropbox.com/scl/fi/q5xn17yl9x4gblnjpqb15/tuned_lasso.rds?rlkey=rbebd56a30fpvxzwnhpjzkak3&dl=1")
 ```
 
 Again, we can access the resulting metrics using `collect_metrics()`:
@@ -338,8 +347,8 @@ We can also visualize this:
 collect_metrics(tune_lasso_rs) |> 
   ggplot() +
   geom_line(aes(penalty, mean, color = as_factor(max_tokens))) +
-  facet_wrap(vars(.metric), nrow = 3) +
-  scale_x_log10(breaks = c(0.0001, 0.01, 1)) 
+  facet_wrap(vars(.metric), nrow = 5) +
+  scale_x_log10(breaks = c(0.0001, 0.001, 0.01, 0.1, 1)) 
 ```
 
 Also, we can use `show_best()` to look at the best result. Subsequently, `select_best()` allows me to choose it. In real life, we would choose the best trade-off between a model as simple and as good as possible. Using `select_by_pct_loss()`, we choose the one that performs still more or less on par with the best option (i.e., within 2 percent accuracy) but is considerably simpler. Finally, once we are satisfied with the outcome, we can `finalize_workflow()` and fit the final model to the test data.
