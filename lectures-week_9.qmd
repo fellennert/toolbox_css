@@ -14,11 +14,11 @@ This week answers the following questions:
 
 ### Slides 
 
-Slides can be found [here](slides/20251127-tad-III.pdf).
+Slides can be found [here](slides/session_08_forest_unsupervised.pdf).
 
 Alternatively, read them here (probably not the best if you're visiting this page on a mobile device):
 
-<iframe src="./slides/20251127-tad-III.pdf" 
+<iframe src="./slides/session_08_forest_unsupervised.pdf" 
         width="100%" 
         height="800px" 
         style="border: 1px solid #ddd;">
